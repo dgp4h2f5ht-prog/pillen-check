@@ -33,6 +33,7 @@ function deutsch(err) {
   if (/Invalid login/i.test(m)) return "E-Mail oder Passwort stimmt nicht.";
   if (/already registered/i.test(m)) return "Diese E-Mail ist schon registriert. Bitte anmelden.";
   if (/Password should/i.test(m)) return "Das Passwort braucht mindestens 6 Zeichen.";
+  if (/signups? not allowed|sign ?ups? (are )?disabled/i.test(m)) return "Neue Konten sind gesperrt. Bitte mit eurem bestehenden Konto anmelden.";
   if (/fetch|network/i.test(m)) return "Keine Verbindung. Bitte gleich noch einmal versuchen.";
   return m.length < 120 && m ? m : "Das hat nicht geklappt. Bitte noch einmal versuchen.";
 }
@@ -53,7 +54,7 @@ function render() {
     const d = addDays(packStart, i), k = key(d), e = S.tage[k], pill = i < C.PILLENTAGE;
     let cls = "c", txt;
     if (!pill) { cls += " pause"; txt = "Pause"; }
-    else if (e && e.status === "ok") { cls += " ok"; txt = "genommen" + (e.zeit ? " um " + time(e.zeit) : ""); }
+    else if (e && e.status === "ok") { cls += " ok"; txt = "genommen" + (!e.zeit ? "" : key(new Date(e.zeit)) !== k ? " (nachgetragen)" : " um " + time(e.zeit)); }
     else if (d > t) { cls += " fut"; txt = "kommt noch"; }
     else if (k === tk) { txt = "noch offen"; }
     else if (d < START) { cls += " pre"; txt = "vor dem Start"; }
@@ -83,7 +84,7 @@ function render() {
     $("st2").textContent = "um " + time(e.zeit) + " Uhr, Pille " + (cd + 1) + " von " + C.PILLENTAGE;
   } else {
     $("st1").textContent = "Heute noch nicht genommen";
-    $("st2").textContent = "Pille " + (cd + 1) + " von " + C.PILLENTAGE + (sie ? ", Erinnerung um 20:29" : ", " + herName + " hat noch nichts eingetragen");
+    $("st2").textContent = "Pille " + (cd + 1) + " von " + C.PILLENTAGE + (sie ? ", Erinnerung ab 20:29" : ", " + herName + " hat noch nichts eingetragen");
   }
   if (sie) {
     $("actions").hidden = false;
@@ -264,7 +265,7 @@ async function renderPush() {
     db.rpc("save_push", { p_endpoint: j.endpoint, p_p256dh: j.keys.p256dh, p_auth: j.keys.auth }).then(({ error }) => { if (error) console.warn(error); });
   }
   text.textContent = pushOn
-    ? (S.rolle === "sie" ? "An: an Pillentagen um 20:29, falls du noch nichts eingetragen hast." : "An: an Pillentagen um 20:29, mit ihrem aktuellen Stand.")
+    ? (S.rolle === "sie" ? "An: an Pillentagen um 20:29 und danach stündlich bis 23:29, solange du noch nichts eingetragen hast." : "An: an Pillentagen um 20:29 mit ihrem Stand, danach stündlich bis 23:29, solange sie noch nichts eingetragen hat.")
     : "Aus auf diesem Gerät.";
   btn.textContent = pushOn ? "Ausschalten" : "Aktivieren";
   btn.classList.toggle("ghost", pushOn);
