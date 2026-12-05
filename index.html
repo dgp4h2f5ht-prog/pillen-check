@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#5b2a4a">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Pille">
+<title>Pillen-Check</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@500;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css?v=1">
+</head>
+<body>
+<main>
+  <h1>Pillen-Check</h1>
+
+  <!-- Anmelden -->
+  <section id="screen-login" hidden>
+    <p class="sub" id="login-sub">Melde dich an, damit nur ihr beide die Einträge seht.</p>
+    <form id="login-form" class="card form">
+      <label for="email">E-Mail</label>
+      <input id="email" type="email" autocomplete="email" required>
+      <label for="pw">Passwort</label>
+      <input id="pw" type="password" autocomplete="current-password" minlength="6" required>
+      <button class="big" id="login-btn" type="submit">Anmelden</button>
+      <button class="link" id="login-switch" type="button">Noch kein Konto? Registrieren</button>
+    </form>
+  </section>
+
+  <!-- Rolle waehlen (nur beim ersten Mal) -->
+  <section id="screen-role" hidden>
+    <p class="sub">Einmalig: Wer bist du hier?</p>
+    <div class="card form">
+      <label for="name">Dein Vorname</label>
+      <input id="name" maxlength="40" autocomplete="given-name">
+      <button class="big" id="role-sie" type="button">Ich nehme die Pille und trage ein</button>
+      <div class="or">oder</div>
+      <label for="code">Code von ihr (6 Ziffern)</label>
+      <input id="code" inputmode="numeric" maxlength="6" autocomplete="one-time-code">
+      <button class="btn" id="role-er" type="button">Ich schaue nur zu</button>
+    </div>
+  </section>
+
+  <!-- App -->
+  <section id="screen-app" hidden>
+    <p class="sub" id="sub"></p>
+    <div class="status" id="status">
+      <div class="dot" id="dot"></div>
+      <div><div class="st1" id="st1"></div><div class="st2" id="st2"></div></div>
+    </div>
+
+    <div class="blister">
+      <div class="bhead">
+        <button class="nav" id="prev" type="button" aria-label="Vorheriger Streifen">&lsaquo;</button>
+        <div id="pack" class="pack"></div>
+        <button class="nav" id="next" type="button" aria-label="Nächster Streifen">&rsaquo;</button>
+      </div>
+      <div class="wd"><span>Do</span><span>Fr</span><span>Sa</span><span>So</span><span>Mo</span><span>Di</span><span>Mi</span></div>
+      <div class="grid" id="grid"></div>
+    </div>
+    <div class="legend">
+      <span><i class="lg ok"></i>genommen</span>
+      <span><i class="lg miss"></i>nicht eingetragen</span>
+      <span><i class="lg pause"></i>Pause</span>
+      <span><i class="lg fut"></i>kommt noch</span>
+    </div>
+
+    <div id="actions" hidden>
+      <button class="big" id="take" type="button">Heute genommen</button>
+      <button class="link" id="undo" type="button" hidden>Eintrag von heute zurücknehmen</button>
+    </div>
+
+    <div class="facts">
+      <div class="f"><b id="streak">0</b><span>Pillen in Folge</span></div>
+      <div class="f"><b id="nextpause">-</b><span id="nextlabel">Pause ab</span></div>
+    </div>
+
+    <details class="card set" id="settings">
+      <summary>Einstellungen</summary>
+      <div class="row">
+        <div><b>Erinnerung um 20:29 Uhr</b><p id="push-text" class="small"></p></div>
+        <button class="btn sm" id="push-btn" type="button">Aktivieren</button>
+      </div>
+      <button class="link" id="push-test" type="button" hidden>Test-Nachricht schicken</button>
+      <div id="invite" hidden>
+        <div class="row"><div><b>Code für ihn</b><p class="small">Damit kann er sich als Zuschauer anmelden. Eintragen kann er nichts.</p></div><b class="code" id="code-out">------</b></div>
+        <button class="link" id="code-new" type="button">Neuen Code erzeugen</button>
+        <div id="viewers"></div>
+      </div>
+      <p class="small" id="me-line"></p>
+      <button class="btn" id="logout" type="button">Abmelden</button>
+    </details>
+  </section>
+
+  <div class="msg" id="msg" hidden></div>
+</main>
+
+<div class="sheet" id="sheet" role="dialog" aria-modal="true" aria-labelledby="shT">
+  <div class="sh">
+    <h2 id="shT">Tag</h2>
+    <button class="btn pri" data-s="ok" type="button">Genommen</button>
+    <button class="btn" data-s="" type="button">Eintrag löschen</button>
+    <button class="btn" data-s="x" type="button">Abbrechen</button>
+  </div>
+</div>
+<div class="toast" id="toast" hidden></div>
+
+<script src="config.js?v=1"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.57.4/dist/umd/supabase.js"></script>
+<script src="app.js?v=1"></script>
+</body>
+</html>
