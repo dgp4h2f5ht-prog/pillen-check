@@ -15,7 +15,11 @@ const ICON_PILL = '<svg viewBox="0 0 24 24"><ellipse cx="12" cy="12" rx="9" ry="
 const ICON_MOON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M19 14.5A7.5 7.5 0 0 1 9.5 5a7.5 7.5 0 1 0 9.5 9.5z"/></svg>';
 
 const START = fromKey(C.START);
-const today = () => { const t = new Date(); t.setHours(0, 0, 0, 0); return t; };
+// Tageswechsel erst um 4 Uhr: wer nach Mitternacht eintraegt, traegt fuer den Vortag ein
+const TAGESWECHSEL = 4;
+const dayOf = ms => { const t = new Date(ms - TAGESWECHSEL * 3600000); t.setHours(0, 0, 0, 0); return t; };
+const today = () => dayOf(Date.now());
+const nachMitternacht = () => key(today()) !== key(new Date());
 const dayIndex = d => Math.round((d - START) / 86400000);
 const cycleDay = d => ((dayIndex(d) % C.ZYKLUS) + C.ZYKLUS) % C.ZYKLUS;
 const cycleNo = d => Math.floor(dayIndex(d) / C.ZYKLUS);
@@ -54,7 +58,7 @@ function render() {
     const d = addDays(packStart, i), k = key(d), e = S.tage[k], pill = i < C.PILLENTAGE;
     let cls = "c", txt;
     if (!pill) { cls += " pause"; txt = "Pause"; }
-    else if (e && e.status === "ok") { cls += " ok"; txt = "genommen" + (!e.zeit ? "" : key(new Date(e.zeit)) !== k ? " (nachgetragen)" : " um " + time(e.zeit)); }
+    else if (e && e.status === "ok") { cls += " ok"; txt = "genommen" + (!e.zeit ? "" : key(dayOf(new Date(e.zeit).getTime())) !== k ? " (nachgetragen)" : " um " + time(e.zeit)); }
     else if (d > t) { cls += " fut"; txt = "kommt noch"; }
     else if (k === tk) { txt = "noch offen"; }
     else if (d < START) { cls += " pre"; txt = "vor dem Start"; }
@@ -89,7 +93,7 @@ function render() {
   if (sie) {
     $("actions").hidden = false;
     $("take").disabled = !pillToday || !!e || S.busy;
-    $("take").textContent = !pillToday ? "Heute Pause" : e ? "Für heute erledigt" : "Heute genommen";
+    $("take").textContent = !pillToday ? "Heute Pause" : e ? "Für heute erledigt" : nachMitternacht() ? "Genommen (zählt für " + short(t) + ")" : "Heute genommen";
     $("undo").hidden = !e;
   } else $("actions").hidden = true;
 
