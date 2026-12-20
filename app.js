@@ -25,7 +25,7 @@ const cycleDay = d => ((dayIndex(d) % C.ZYKLUS) + C.ZYKLUS) % C.ZYKLUS;
 const cycleNo = d => Math.floor(dayIndex(d) / C.ZYKLUS);
 const isPillDay = d => cycleDay(d) < C.PILLENTAGE;
 
-const S = { rolle: null, name: "", tage: {}, view: 0, busy: false, signup: false, sheetDay: null, uid: null };
+const S = { rolle: null, name: "", er: "", tage: {}, periode: [], periodeDa: false, pbusy: false, view: 0, busy: false, signup: false, sheetDay: null, uid: null };
 const DEMO = new URLSearchParams(location.search).get("demo");
 let db = null;
 
@@ -42,6 +42,77 @@ function deutsch(err) {
   return m.length < 120 && m ? m : "Das hat nicht geklappt. Bitte noch einmal versuchen.";
 }
 function screen(name) { for (const s of ["login", "role", "app"]) $("screen-" + s).hidden = s !== name; }
+
+/* ---------- Ihre Tage ---------- */
+// Ohne eingetragenes Ende zaehlt ein Eintrag hoechstens 10 Tage lang als laufend
+const MAX_TAGE = 10;
+const diff = (a, b) => Math.round((fromKey(b) - fromKey(a)) / 86400000);
+const letzterTag = p => {
+  if (p.ende) return p.ende;
+  const max = key(addDays(fromKey(p.beginn), MAX_TAGE - 1)), tk = key(today());
+  return max < tk ? max : tk;
+};
+const periodeAm = k => S.periode.find(p => p.beginn <= k && k <= letzterTag(p));
+const vorherige = k => S.periode.filter(p => p.beginn <= k).sort((a, b) => a.beginn < b.beginn ? 1 : -1)[0];
+// Ein neuer erster Tag dicht an einem Eintrag verschiebt diesen, statt einen zweiten anzulegen
+const zuVerschieben = k => periodeAm(k) || S.periode.find(p => p.beginn > k && diff(k, p.beginn) < MAX_TAGE);
+const endeMoeglich = k => { const p = vorherige(k); return p && diff(p.beginn, k) < MAX_TAGE && p.ende !== k ? p : null; };
+
+function renderTage() {
+  $("tage").hidden = !S.periodeDa;
+  if (!S.periodeDa) return;
+  const sie = S.rolle === "sie", tk = key(today()), p = vorherige(tk), name = S.partner || "Sie";
+  const laeuft = !!p && !p.ende && periodeAm(tk) === p;
+  $("tage1").textContent = laeuft ? (sie ? "Du hast deine Tage" : name + " hat ihre Tage") : (sie ? "Deine Tage" : "Tage");
+  $("tage2").textContent = laeuft ? "Tag " + (diff(p.beginn, tk) + 1) + ", seit " + short(fromKey(p.beginn))
+    : p ? "Zuletzt ab " + short(fromKey(p.beginn)) + (p.ende ? " bis " + short(fromKey(p.ende)) : ", Ende nicht eingetragen")
+    : "Noch nichts eingetragen.";
+  $("tage-btn").hidden = $("tage-info").hidden = !sie;
+  $("tage-undo").hidden = true;
+  if (!sie) return;
+  const b = $("tage-btn"), u = $("tage-undo");
+  const geradeVorbei = !!p && p.ende === tk;
+  b.disabled = S.pbusy; u.disabled = S.pbusy;
+  b.hidden = geradeVorbei;
+  b.textContent = laeuft ? "Heute ist der letzte Tag" : "Meine Tage haben heute angefangen";
+  b.onclick = () => saveTage(laeuft ? "ende" : "beginn", tk);
+  if (geradeVorbei) { u.hidden = false; u.textContent = "Doch noch nicht vorbei"; u.onclick = () => saveTage("offen", tk); }
+  else if (laeuft && p.beginn === tk) { u.hidden = false; u.textContent = "Eintrag zurücknehmen"; u.onclick = () => saveTage("weg", tk); }
+  $("tage-info").textContent = (S.er || "Dein Zuschauer") + " sieht das und bekommt eine Nachricht, wenn du Anfang oder Ende einträgst.";
+}
+
+async function saveTage(art, k) {
+  if (S.rolle !== "sie" || S.pbusy) return;
+  const alt = S.periode;
+  const p = art === "beginn" ? zuVerschieben(k) : art === "ende" ? endeMoeglich(k) : art === "offen" ? vorherige(k) : periodeAm(k);
+  if (art !== "beginn" && !p) return;
+  if (p && art === "beginn" && p.beginn === k) return toast("Ist schon eingetragen");
+  const neu = art === "beginn" ? { beginn: k } : art === "ende" ? { ende: k } : { ende: null };
+  S.pbusy = true;
+  if (art === "weg") S.periode = alt.filter(x => x !== p);
+  else if (p) S.periode = alt.map(x => x === p ? { ...x, ...neu } : x);
+  else S.periode = [...alt, { id: null, beginn: k, ende: null }];
+  render();
+  let ok = false;
+  try {
+    if (!DEMO) {
+      const t = db.from("periode");
+      const r = art === "weg" ? await t.delete().eq("beginn", p.beginn) : p ? await t.update(neu).eq("beginn", p.beginn) : await t.insert({ beginn: k, user_id: S.uid });
+      if (r.error) throw r.error;
+    }
+    ok = true;
+    toast(art === "weg" ? "Eintrag gelöscht" : "Eingetragen");
+  } catch (err) { S.periode = alt; fail(err); }
+  S.pbusy = false; render();
+  if (ok && !DEMO) loadTage().catch(console.warn);
+}
+async function loadTage() {
+  const { data, error } = await db.from("periode").select("id,beginn,ende").order("beginn");
+  if (error) throw error;
+  if (S.pbusy) return;
+  S.periode = data || []; S.periodeDa = true;
+  render();
+}
 
 /* ---------- Anzeige ---------- */
 function render() {
@@ -64,13 +135,14 @@ function render() {
     else if (d < START) { cls += " pre"; txt = "vor dem Start"; }
     else { cls += " miss"; txt = "nicht eingetragen"; }
     if (k === tk) cls += " today";
+    if (d <= t && periodeAm(k)) { cls += " per"; txt += ", Tage"; }
     const b = document.createElement("button");
     b.type = "button"; b.className = cls;
     b.setAttribute("aria-label", label(d) + ": " + txt); b.title = label(d) + ": " + txt;
     const p = document.createElement("span"); p.className = "p";
     const n = document.createElement("span"); n.className = "n"; n.textContent = d.getDate();
     b.append(p, n);
-    if (S.rolle === "sie" && pill && d <= t) { b.dataset.tap = k; b.onclick = () => openSheet(k); } else b.tabIndex = -1;
+    if (S.rolle === "sie" && (pill || S.periodeDa) && d <= t) { b.dataset.tap = k; b.onclick = () => openSheet(k); } else b.tabIndex = -1;
     g.append(b);
   }
 
@@ -97,6 +169,8 @@ function render() {
     $("undo").hidden = !e;
   } else $("actions").hidden = true;
 
+  renderTage();
+
   // Serie: genommene Pillentage in Folge, Pausentage zaehlen nicht und unterbrechen nicht
   let s = 0, d = new Date(t);
   if (!S.tage[tk]) d = addDays(d, -1);
@@ -110,13 +184,23 @@ function render() {
 }
 
 /* ---------- Eintragen (nur sie) ---------- */
-function openSheet(k) { S.sheetDay = k; $("shT").textContent = label(fromKey(k)); $("sheet").classList.add("on"); $("sheet").querySelector(".pri").focus(); }
+function openSheet(k) {
+  const pill = isPillDay(fromKey(k));
+  $("sh-pille").hidden = !pill;
+  $("sh-tage").hidden = !S.periodeDa;
+  const knopf = s => $("sh-tage").querySelector('[data-s="' + s + '"]');
+  knopf("beginn").hidden = S.periode.some(p => p.beginn === k);
+  knopf("ende").hidden = !endeMoeglich(k);
+  knopf("weg").hidden = !periodeAm(k);
+  S.sheetDay = k; $("shT").textContent = label(fromKey(k)); $("sheet").classList.add("on"); $("sheet").querySelector(pill ? ".pri" : "[data-s=x]").focus();
+}
 function closeSheet() { $("sheet").classList.remove("on"); S.sheetDay = null; }
 $("sheet").addEventListener("click", ev => {
   if (ev.target === $("sheet")) return closeSheet();
   const b = ev.target.closest("[data-s]"); if (!b) return;
   const s = b.dataset.s, k = S.sheetDay; closeSheet();
-  if (s !== "x") save(k, s);
+  if (s === "x") return;
+  if (s === "beginn" || s === "ende" || s === "weg") saveTage(s, k); else save(k, s);
 });
 document.addEventListener("keydown", ev => { if (ev.key === "Escape") closeSheet(); });
 
@@ -153,9 +237,12 @@ async function load() {
   for (const r of data || []) if (r.status === "ok" || r.status === "pause") t[r.tag] = { status: r.status, zeit: r.zeit };
   if (!S.busy) S.tage = t;
   render();
+  // Eigene Abfrage: ein Fehler hier darf den Pillen-Teil nicht stoeren
+  loadTage().catch(console.warn);
 }
 function live() {
   db.channel("einnahmen").on("postgres_changes", { event: "*", schema: "public", table: "einnahmen" }, () => load().catch(fail)).subscribe();
+  db.channel("periode").on("postgres_changes", { event: "*", schema: "public", table: "periode" }, () => loadTage().catch(console.warn)).subscribe();
   document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") load().catch(() => {}); });
 }
 
@@ -207,6 +294,7 @@ async function enterApp(list) {
   if (!list) { const r = await db.from("personen").select("user_id,rolle,name"); list = r.data || []; }
   const sie = list.find(p => p.rolle === "sie");
   S.partner = sie && sie.user_id !== S.uid ? sie.name : "";
+  S.er = list.filter(p => p.rolle === "er" && p.name).map(p => p.name).join(" und ");
   $("sub").textContent = S.rolle === "sie" ? "Tippe auf einen Tag, um nachzutragen oder zu korrigieren." : "Nur zum Nachsehen. Eintragen kann nur " + (S.partner || "sie") + ".";
   screen("app");
   render();
@@ -309,6 +397,8 @@ if (DEMO) {
   // Nur zum Ausprobieren ohne Server: ?demo=sie oder ?demo=er
   S.rolle = DEMO === "er" ? "er" : "sie"; S.partner = S.rolle === "er" ? "Lea" : "";
   for (let d = new Date(START); d < today(); d = addDays(d, 1)) if (isPillDay(d) && d.getDate() !== 1) { const z = new Date(d); z.setHours(20, 31); S.tage[key(d)] = { status: "ok", zeit: z.toISOString() }; }
+  S.er = "Tom"; S.periodeDa = true;
+  if (DEMO === "er") S.periode = [{ id: 1, beginn: key(addDays(today(), -1)), ende: null }];
   $("sub").textContent = S.rolle === "sie" ? "Vorschau mit Beispieldaten" : "Vorschau: Ansicht zum Nachsehen";
   screen("app"); render(); $("push-text").textContent = "In der Vorschau nicht verfügbar."; $("push-btn").hidden = true;
 } else if (!C.SUPABASE_URL.startsWith("https://")) {
