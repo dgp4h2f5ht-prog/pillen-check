@@ -50,6 +50,13 @@ input:focus-visible{outline:3px solid var(--pill);outline-offset:1px}
 .c:focus-visible{outline:3px solid var(--plum);outline-offset:2px}
 .c.per::before{content:"";position:absolute;right:0;bottom:0;width:32%;height:32%;border-radius:50%;background:var(--warn);border:2px solid var(--card);z-index:1}
 .tage{margin-top:18px}.tage .btn{margin-top:12px}
+.gruss{margin-top:18px}
+.chips{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:12px 0}
+.chips .btn{margin:0}.chips .btn:last-child{grid-column:1/-1}
+.send{display:flex;gap:8px;margin-top:6px}.send .btn{min-height:48px}
+.glist{list-style:none;margin:12px 0 0;padding:0;font-size:14px}
+.glist li{display:flex;justify-content:space-between;gap:12px;padding:8px 0;border-top:1px solid var(--line)}
+.glist b{overflow-wrap:anywhere}.glist span{color:var(--soft);text-align:right;flex:none}
 .legend{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:13px;color:var(--soft);margin:12px 4px 0}
 .lg{display:inline-block;width:12px;height:12px;border-radius:50%;vertical-align:-1px;margin-right:6px}
 .lg.ok{background:var(--foil);border:1px dashed #c9bcc4}.lg.miss{outline:2px solid var(--warn);outline-offset:-2px}

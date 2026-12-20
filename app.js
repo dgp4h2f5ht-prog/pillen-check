@@ -25,7 +25,7 @@ const cycleDay = d => ((dayIndex(d) % C.ZYKLUS) + C.ZYKLUS) % C.ZYKLUS;
 const cycleNo = d => Math.floor(dayIndex(d) / C.ZYKLUS);
 const isPillDay = d => cycleDay(d) < C.PILLENTAGE;
 
-const S = { rolle: null, name: "", er: "", tage: {}, periode: [], periodeDa: false, pbusy: false, view: 0, busy: false, signup: false, sheetDay: null, uid: null };
+const S = { rolle: null, name: "", er: "", tage: {}, periode: [], periodeDa: false, pbusy: false, gruesse: [], gruesseDa: false, gbusy: false, view: 0, busy: false, signup: false, sheetDay: null, uid: null };
 const DEMO = new URLSearchParams(location.search).get("demo");
 let db = null;
 
@@ -114,6 +114,55 @@ async function loadTage() {
   render();
 }
 
+/* ---------- Gruesse auf die Pixeluhr ---------- */
+const ARTEN = { herz: "Herz", kuss: "Kuss", denk: "Denk an dich", unterwegs: "Bin unterwegs", nacht: "Gute Nacht" };
+// Die Schrift der Uhr kennt keine Emojis, nur Buchstaben wie in Latin-1 und ein paar Satzzeichen
+const uhrText = t => t.replace(/[\u201c\u201d\u201e]/g, '"').replace(/[\u2018\u2019\u201a]/g, "'").replace(/[\u2013\u2014]/g, "-").replace(/\u2026/g, "...")
+  .replace(/[^\x20-\x7e\u00a1-\u00ff]/gu, "").replace(/\s+/g, " ").trim().slice(0, 40);
+const wann = iso => { const d = new Date(iso); return (key(d) === key(new Date()) ? "" : short(d) + " ") + time(iso); };
+function renderGruss() {
+  $("gruss").hidden = !S.gruesseDa;
+  if (!S.gruesseDa) return;
+  const sie = S.rolle === "sie";
+  const wessen = S.er ? S.er + (/[sxzß]$/.test(S.er) ? "'" : "s") : "seine";   // Toms, aber Max'
+  $("gruss1").textContent = sie ? "Gruß auf " + wessen + " Uhr" : "Grüße von " + (S.partner || "ihr");
+  $("gruss2").textContent = sie ? "Erscheint auf der Pixeluhr in seinem Zimmer." : S.gruesse.length ? "Erscheinen auf deiner Pixeluhr." : "Noch keine Grüße.";
+  $("gruss-form").hidden = !sie;
+  for (const b of $("gruss-form").querySelectorAll("button")) b.disabled = S.gbusy;
+  const l = $("gruss-liste"); l.innerHTML = ""; l.hidden = !S.gruesse.length;
+  for (const g of S.gruesse.slice(0, 3)) {
+    const li = document.createElement("li"), a = document.createElement("b"), s = document.createElement("span");
+    a.textContent = g.art === "text" ? g.text : ARTEN[g.art] || "Gruß";
+    s.textContent = g.angezeigt ? "gezeigt " + wann(g.angezeigt) : "wartet auf die Uhr";
+    li.append(a, s); l.append(li);
+  }
+}
+async function sendGruss(art, text) {
+  if (S.rolle !== "sie" || S.gbusy) return;
+  S.gbusy = true; renderGruss();
+  try {
+    if (DEMO) S.gruesse = [{ id: Date.now(), art, text, angezeigt: null }, ...S.gruesse];
+    else { const { error } = await db.from("gruesse").insert({ art, text }); if (error) throw error; }
+    if (art === "text") $("gruss-text").value = "";
+    toast("Ist unterwegs zur Uhr");
+  } catch (err) { fail(err); }
+  S.gbusy = false; renderGruss();
+  if (!DEMO) loadGruss().catch(console.warn);
+}
+async function loadGruss() {
+  const { data, error } = await db.from("gruesse").select("id,art,text,erstellt,angezeigt").order("id", { ascending: false }).limit(3);
+  if (error) throw error;
+  S.gruesse = data || []; S.gruesseDa = true;
+  renderGruss();
+}
+$("gruss-arten").onclick = ev => { const b = ev.target.closest("[data-art]"); if (b) sendGruss(b.dataset.art, ""); };
+$("gruss-form").addEventListener("submit", ev => {
+  ev.preventDefault();
+  const roh = $("gruss-text").value.trim(), t = uhrText(roh);
+  if (!t) return toast(roh ? "Emojis kann die Uhr leider nicht zeigen." : "Schreib zuerst etwas.");
+  sendGruss("text", t);
+});
+
 /* ---------- Anzeige ---------- */
 function render() {
   const t = today(), tk = key(t);
@@ -170,6 +219,7 @@ function render() {
   } else $("actions").hidden = true;
 
   renderTage();
+  renderGruss();
 
   // Serie: genommene Pillentage in Folge, Pausentage zaehlen nicht und unterbrechen nicht
   let s = 0, d = new Date(t);
@@ -239,10 +289,12 @@ async function load() {
   render();
   // Eigene Abfrage: ein Fehler hier darf den Pillen-Teil nicht stoeren
   loadTage().catch(console.warn);
+  loadGruss().catch(console.warn);
 }
 function live() {
   db.channel("einnahmen").on("postgres_changes", { event: "*", schema: "public", table: "einnahmen" }, () => load().catch(fail)).subscribe();
   db.channel("periode").on("postgres_changes", { event: "*", schema: "public", table: "periode" }, () => loadTage().catch(console.warn)).subscribe();
+  db.channel("gruesse").on("postgres_changes", { event: "*", schema: "public", table: "gruesse" }, () => loadGruss().catch(console.warn)).subscribe();
   document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") load().catch(() => {}); });
 }
 
@@ -397,7 +449,8 @@ if (DEMO) {
   // Nur zum Ausprobieren ohne Server: ?demo=sie oder ?demo=er
   S.rolle = DEMO === "er" ? "er" : "sie"; S.partner = S.rolle === "er" ? "Lea" : "";
   for (let d = new Date(START); d < today(); d = addDays(d, 1)) if (isPillDay(d) && d.getDate() !== 1) { const z = new Date(d); z.setHours(20, 31); S.tage[key(d)] = { status: "ok", zeit: z.toISOString() }; }
-  S.er = "Tom"; S.periodeDa = true;
+  S.er = "Tom"; S.periodeDa = S.gruesseDa = true;
+  S.gruesse = [{ id: 1, art: "herz", text: "", angezeigt: new Date().toISOString() }];
   if (DEMO === "er") S.periode = [{ id: 1, beginn: key(addDays(today(), -1)), ende: null }];
   $("sub").textContent = S.rolle === "sie" ? "Vorschau mit Beispieldaten" : "Vorschau: Ansicht zum Nachsehen";
   screen("app"); render(); $("push-text").textContent = "In der Vorschau nicht verfügbar."; $("push-btn").hidden = true;

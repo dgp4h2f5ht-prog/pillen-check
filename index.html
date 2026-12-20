@@ -14,7 +14,7 @@
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@500;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=2">
+<link rel="stylesheet" href="style.css?v=3">
 </head>
 <body>
 <main>
@@ -85,6 +85,26 @@
       <p class="small" id="tage-info" hidden></p>
     </div>
 
+    <div class="card gruss" id="gruss" hidden>
+      <div class="st1" id="gruss1"></div>
+      <p class="small" id="gruss2"></p>
+      <form id="gruss-form" hidden>
+        <div class="chips" id="gruss-arten">
+          <button class="btn" data-art="herz" type="button">Herz</button>
+          <button class="btn" data-art="kuss" type="button">Kuss</button>
+          <button class="btn" data-art="denk" type="button">Denk an dich</button>
+          <button class="btn" data-art="unterwegs" type="button">Bin unterwegs</button>
+          <button class="btn" data-art="nacht" type="button">Gute Nacht</button>
+        </div>
+        <label class="small" for="gruss-text">Oder ein eigener Text, ohne Emojis</label>
+        <div class="send">
+          <input id="gruss-text" maxlength="40" autocomplete="off" enterkeyhint="send">
+          <button class="btn pri sm" id="gruss-btn" type="submit">Schicken</button>
+        </div>
+      </form>
+      <ul class="glist" id="gruss-liste"></ul>
+    </div>
+
     <div class="facts">
       <div class="f"><b id="streak">0</b><span>Pillen in Folge</span></div>
       <div class="f"><b id="nextpause">-</b><span id="nextlabel">Pause ab</span></div>
@@ -127,8 +147,8 @@
 </div>
 <div class="toast" id="toast" hidden></div>
 
-<script src="config.js?v=2"></script>
+<script src="config.js?v=3"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.57.4/dist/umd/supabase.js"></script>
-<script src="app.js?v=2"></script>
+<script src="app.js?v=3"></script>
 </body>
 </html>
