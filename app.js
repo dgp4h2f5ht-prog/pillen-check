@@ -133,7 +133,7 @@ function renderGruss() {
   for (const g of S.gruesse.slice(0, 3)) {
     const li = document.createElement("li"), a = document.createElement("b"), s = document.createElement("span");
     a.textContent = g.art === "text" ? g.text : ARTEN[g.art] || "Gruß";
-    s.textContent = g.angezeigt ? "gezeigt " + wann(g.angezeigt) : "wartet auf die Uhr";
+    s.textContent = g.beantwortet ? "Herz zurück " + wann(g.beantwortet) : g.angezeigt ? "gezeigt " + wann(g.angezeigt) : "wartet auf die Uhr";
     li.append(a, s); l.append(li);
   }
 }
@@ -150,7 +150,7 @@ async function sendGruss(art, text) {
   if (!DEMO) loadGruss().catch(console.warn);
 }
 async function loadGruss() {
-  const { data, error } = await db.from("gruesse").select("id,art,text,erstellt,angezeigt").order("id", { ascending: false }).limit(3);
+  const { data, error } = await db.from("gruesse").select("id,art,text,erstellt,angezeigt,beantwortet").order("id", { ascending: false }).limit(3);
   if (error) throw error;
   S.gruesse = data || []; S.gruesseDa = true;
   renderGruss();
@@ -450,7 +450,7 @@ if (DEMO) {
   S.rolle = DEMO === "er" ? "er" : "sie"; S.partner = S.rolle === "er" ? "Lea" : "";
   for (let d = new Date(START); d < today(); d = addDays(d, 1)) if (isPillDay(d) && d.getDate() !== 1) { const z = new Date(d); z.setHours(20, 31); S.tage[key(d)] = { status: "ok", zeit: z.toISOString() }; }
   S.er = "Tom"; S.periodeDa = S.gruesseDa = true;
-  S.gruesse = [{ id: 1, art: "herz", text: "", angezeigt: new Date().toISOString() }];
+  S.gruesse = [{ id: 2, art: "kuss", text: "", angezeigt: new Date().toISOString(), beantwortet: new Date().toISOString() }, { id: 1, art: "herz", text: "", angezeigt: new Date().toISOString() }];
   if (DEMO === "er") S.periode = [{ id: 1, beginn: key(addDays(today(), -1)), ende: null }];
   $("sub").textContent = S.rolle === "sie" ? "Vorschau mit Beispieldaten" : "Vorschau: Ansicht zum Nachsehen";
   screen("app"); render(); $("push-text").textContent = "In der Vorschau nicht verfügbar."; $("push-btn").hidden = true;
