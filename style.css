@@ -55,6 +55,7 @@ input:focus-visible{outline:3px solid var(--pill);outline-offset:1px}
 .chips .btn{margin:0}.chips .btn:last-child{grid-column:1/-1}
 .send{display:flex;gap:8px;margin-top:6px}.send .btn{min-height:48px}
 .glist{list-style:none;margin:12px 0 0;padding:0;font-size:14px}
+#gruss-er1{margin-top:16px}
 .glist li{display:flex;justify-content:space-between;gap:12px;padding:8px 0;border-top:1px solid var(--line)}
 .glist b{overflow-wrap:anywhere}.glist span{color:var(--soft);text-align:right;flex:none}
 .legend{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:13px;color:var(--soft);margin:12px 4px 0}

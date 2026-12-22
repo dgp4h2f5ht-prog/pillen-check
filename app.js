@@ -25,7 +25,7 @@ const cycleDay = d => ((dayIndex(d) % C.ZYKLUS) + C.ZYKLUS) % C.ZYKLUS;
 const cycleNo = d => Math.floor(dayIndex(d) / C.ZYKLUS);
 const isPillDay = d => cycleDay(d) < C.PILLENTAGE;
 
-const S = { rolle: null, name: "", er: "", tage: {}, periode: [], periodeDa: false, pbusy: false, gruesse: [], gruesseDa: false, gbusy: false, view: 0, busy: false, signup: false, sheetDay: null, uid: null };
+const S = { rolle: null, name: "", er: "", tage: {}, periode: [], periodeDa: false, pbusy: false, gruesse: [], vonIhm: [], gruesseDa: false, gbusy: false, view: 0, busy: false, signup: false, sheetDay: null, uid: null };
 const DEMO = new URLSearchParams(location.search).get("demo");
 let db = null;
 
@@ -136,6 +136,15 @@ function renderGruss() {
     s.textContent = g.beantwortet ? "Herz zurück " + wann(g.beantwortet) : g.angezeigt ? "gezeigt " + wann(g.angezeigt) : "wartet auf die Uhr";
     li.append(a, s); l.append(li);
   }
+  // Was er von sich aus geschickt hat
+  const v = $("gruss-er-liste"); v.innerHTML = ""; v.hidden = $("gruss-er1").hidden = !S.vonIhm.length;
+  $("gruss-er1").textContent = sie ? "Von " + (S.er || "ihm") + " an dich" : "Von dir an " + (S.partner || "sie");
+  for (const g of S.vonIhm.slice(0, 3)) {
+    const li = document.createElement("li"), a = document.createElement("b"), s = document.createElement("span");
+    a.textContent = g.art === "text" ? g.text : ARTEN[g.art] || "Gruß";
+    s.textContent = wann(g.erstellt);
+    li.append(a, s); v.append(li);
+  }
 }
 async function sendGruss(art, text) {
   if (S.rolle !== "sie" || S.gbusy) return;
@@ -153,6 +162,8 @@ async function loadGruss() {
   const { data, error } = await db.from("gruesse").select("id,art,text,erstellt,angezeigt,beantwortet").order("id", { ascending: false }).limit(3);
   if (error) throw error;
   S.gruesse = data || []; S.gruesseDa = true;
+  const ihm = await db.from("gruesse_er").select("id,art,text,erstellt").order("id", { ascending: false }).limit(3);
+  if (ihm.error) console.warn(ihm.error); else S.vonIhm = ihm.data || [];
   renderGruss();
 }
 $("gruss-arten").onclick = ev => { const b = ev.target.closest("[data-art]"); if (b) sendGruss(b.dataset.art, ""); };
@@ -295,6 +306,7 @@ function live() {
   db.channel("einnahmen").on("postgres_changes", { event: "*", schema: "public", table: "einnahmen" }, () => load().catch(fail)).subscribe();
   db.channel("periode").on("postgres_changes", { event: "*", schema: "public", table: "periode" }, () => loadTage().catch(console.warn)).subscribe();
   db.channel("gruesse").on("postgres_changes", { event: "*", schema: "public", table: "gruesse" }, () => loadGruss().catch(console.warn)).subscribe();
+  db.channel("gruesse_er").on("postgres_changes", { event: "*", schema: "public", table: "gruesse_er" }, () => loadGruss().catch(console.warn)).subscribe();
   document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") load().catch(() => {}); });
 }
 
@@ -449,7 +461,7 @@ if (DEMO) {
   // Nur zum Ausprobieren ohne Server: ?demo=sie oder ?demo=er
   S.rolle = DEMO === "er" ? "er" : "sie"; S.partner = S.rolle === "er" ? "Lea" : "";
   for (let d = new Date(START); d < today(); d = addDays(d, 1)) if (isPillDay(d) && d.getDate() !== 1) { const z = new Date(d); z.setHours(20, 31); S.tage[key(d)] = { status: "ok", zeit: z.toISOString() }; }
-  S.er = "Tom"; S.periodeDa = S.gruesseDa = true;
+  S.er = "Tom"; S.vonIhm = [{ id: 2, art: "text", text: "Ich bringe Pizza mit, bis gleich", erstellt: new Date().toISOString() }, { id: 1, art: "kuss", text: "", erstellt: new Date().toISOString() }]; S.periodeDa = S.gruesseDa = true;
   S.gruesse = [{ id: 2, art: "kuss", text: "", angezeigt: new Date().toISOString(), beantwortet: new Date().toISOString() }, { id: 1, art: "herz", text: "", angezeigt: new Date().toISOString() }];
   if (DEMO === "er") S.periode = [{ id: 1, beginn: key(addDays(today(), -1)), ende: null }];
   $("sub").textContent = S.rolle === "sie" ? "Vorschau mit Beispieldaten" : "Vorschau: Ansicht zum Nachsehen";
